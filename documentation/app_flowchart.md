@@ -1,14 +1,22 @@
 flowchart TD
-  Start[Landing Page]
-  SignUpPage[Sign Up Page]
-  SignInPage[Sign In Page]
-  AuthAPI[Authentication API Endpoint]
-  DashboardPage[Dashboard Page]
-  Start -->|Select Sign Up| SignUpPage
-  Start -->|Select Sign In| SignInPage
-  SignUpPage -->|Submit Credentials| AuthAPI
-  SignInPage -->|Submit Credentials| AuthAPI
-  AuthAPI -->|Success| DashboardPage
-  AuthAPI -->|Error| SignUpPage
-  AuthAPI -->|Error| SignInPage
-  DashboardPage -->|Click Logout| Start
+  Start[Start] --> AuthenticationCheck
+  AuthenticationCheck{User Authenticated} -- No --> SignInPage[SignIn Page]
+  SignInPage --> AuthProcess[Authenticate User]
+  AuthProcess --> AuthenticationCheck
+  AuthenticationCheck -- Yes --> RoleCheck{User Role}
+  RoleCheck -- Admin --> AdminDashboard[Admin Dashboard]
+  RoleCheck -- User --> UserDashboard[User Dashboard]
+  AdminDashboard --> ManageServers[Manage Servers]
+  AdminDashboard --> ManageContainers[Manage Containers]
+  AdminDashboard --> ManageBilling[Billing]
+  AdminDashboard --> AdminSettings[Settings]
+  ManageServers --> End[End]
+  ManageContainers --> End
+  ManageBilling --> End
+  AdminSettings --> End
+  UserDashboard --> UserContainers[Containers]
+  UserDashboard --> UserTemplates[Templates]
+  UserDashboard --> UserSettings[Settings]
+  UserContainers --> End
+  UserTemplates --> End
+  UserSettings --> End

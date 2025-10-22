@@ -1,4 +1,6 @@
-import { pgTable, text, timestamp, boolean } from "drizzle-orm/pg-core";
+import { pgTable, text, timestamp, boolean, pgEnum, decimal } from "drizzle-orm/pg-core";
+
+export const userRoleEnum = pgEnum('user_role', ['admin', 'user']);
 
 export const user = pgTable("user", {
     id: text("id").primaryKey(),
@@ -8,6 +10,9 @@ export const user = pgTable("user", {
         .$defaultFn(() => false)
         .notNull(),
     image: text("image"),
+    phone: text("phone"),
+    role: userRoleEnum("role").default("user").notNull(),
+    balance: decimal("balance", { precision: 15, scale: 2 }).default("0").notNull(),
     createdAt: timestamp("created_at")
         .$defaultFn(() => /* @__PURE__ */ new Date())
         .notNull(),
