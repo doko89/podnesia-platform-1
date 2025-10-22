@@ -1,117 +1,154 @@
-# Project Requirements Document: codeguide-starter
-
----
+# Project Requirements Document (PRD)
 
 ## 1. Project Overview
 
-The **codeguide-starter** project is a boilerplate web application that provides a ready-made foundation for any web project requiring secure user authentication and a post-login dashboard. It sets up the common building blocks—sign-up and sign-in pages, API routes to handle registration and login, and a simple dashboard interface driven by static data. By delivering this skeleton, it accelerates development time and ensures best practices are in place from day one.
+Podnesia is a cloud orchestration web platform designed to manage fleets of remote Docker agents on behalf of its users. It provides a unified, multi-tenant interface for administrators and end users to register Docker hosts (called “servers”), launch and manage containers, define billing packages, and automate background tasks like usage reporting and billing. The platform solves the friction of dealing with disparate agent APIs, manual configuration, and billing calculations by offering a secure, role-based dashboard and a standardized service layer.  
 
-This starter kit is being built to solve the friction developers face when setting up repeated common tasks: credential handling, session management, page routing, and theming. Key objectives include: 1) delivering a fully working authentication flow (registration & login), 2) providing a gated dashboard area upon successful login, 3) establishing a clear, maintainable project structure using Next.js and TypeScript, and 4) demonstrating a clean theming approach with global and section-specific CSS. Success is measured by having an end-to-end login journey in under 200 lines of code and zero runtime type errors.
+We’re building Podnesia to accelerate time-to-market for container orchestration workflows while ensuring strong security, clear access controls, and automated billing. Key objectives for the first release include:  
+- Secure sign-up/sign-in flows with admin and user roles.  
+- A scalable PostgreSQL schema (13 tables) for servers, containers, packages, transactions, and more.  
+- A polished React/Next.js UI for separate Admin and User dashboards.  
+- A service layer to communicate with remote Docker agents and encrypted storage of credentials.  
+- Automated background jobs for billing, health checks, and container metrics.  
 
----
+**Success Criteria**  
+- New users can register, add a Docker server, and launch containers in under five minutes.  
+- Admins can define packages and view aggregated billing data with zero manual calculations.  
+- API endpoints respond in under 100 ms at 100 parallel requests.  
+- All sensitive data is AES-256 encrypted at rest, and role-based access rules are enforced consistently.
 
 ## 2. In-Scope vs. Out-of-Scope
 
-### In-Scope (Version 1)
-- User registration (sign-up) form with validation
-- User login (sign-in) form with validation
-- Next.js API routes under `/api/auth/route.ts` handling:
-  - Credential validation
-  - Password hashing (e.g., bcrypt)
-  - Session creation or JWT issuance
-- Protected dashboard pages under `/dashboard`:
-  - `layout.tsx` wrapping dashboard content
-  - `page.tsx` rendering static data from `data.json`
-- Global application layout in `/app/layout.tsx`
-- Basic styling via `globals.css` and `dashboard/theme.css`
-- TypeScript strict mode enabled
+**In-Scope (Version 1.0)**
+- User authentication and session management using Better Auth.  
+- Role-Based Access Control (admin vs. user) and route protection with Next.js middleware.  
+- PostgreSQL database schema (13 core tables) defined via Drizzle ORM.  
+- CRUD interfaces for:  
+  - Servers (Docker agent registrations)  
+  - Containers (create, start, stop, delete)  
+  - Packages (billing plans)  
+  - Transactions & Balance (top-up, auto-billing logs)  
+- Agent communication service encapsulating API token auth, retries, and error handling.  
+- AES-256 encryption utilities for sensitive fields (`api_token`, container env vars).  
+- Background jobs (with BullMQ/Redis or Inngest) for:  
+  - Auto-billing at the end of each billing cycle.  
+  - Health checks on registered servers.  
+  - Polling container metrics periodically.  
+  - Archiving or suspending containers on insufficient balance.  
+- A responsive Next.js + Tailwind + `shadcn/ui` dashboard layout with light/dark themes.  
+- Basic unit and integration tests for core business logic.  
 
-### Out-of-Scope (Later Phases)
-- Integration with a real database (PostgreSQL, MongoDB, etc.)
-- Advanced authentication flows (password reset, email verification, MFA)
-- Role-based access control (RBAC)
-- Multi-tenant or white-label theming
-- Unit, integration, or end-to-end testing suites
-- CI/CD pipeline and production deployment scripts
-
----
+**Out-of-Scope (Later Phases)**
+- Social login (Google OAuth) and SSO integrations.  
+- Advanced analytics dashboards (charts, trend analysis).  
+- Multi-cloud or hybrid orchestration beyond plain Docker agents.  
+- Mobile-first or native mobile apps.  
+- Plugin ecosystem for custom agent types.  
+- Chat, notifications, or real-time WebSocket messaging.  
+- GDPR compliance workflows (data deletion requests, audit logs beyond basic).  
 
 ## 3. User Flow
 
-A new visitor lands on the root URL and sees a welcome page with options to **Sign Up** or **Sign In**. If they choose Sign Up, they fill in their email, password, and hit “Create Account.” The form submits to `/api/auth/route.ts`, which hashes the password, creates a new user session or token, and redirects them to the dashboard. If any input is invalid, an inline error message explains the issue (e.g., “Password too short”).
+**New User Journey**  
+1. Visitor lands on marketing site and clicks “Sign Up.”  
+2. Fills name, email, password, selects “user” role, and confirms email.  
+3. Redirected to the personal Dashboard (`/dashboard`).  
+4. From the sidebar, user navigates to “Servers” and clicks “Add Server.”  
+5. Enters server name, host URL, and API token (encrypted automatically).  
+6. After validation, the new server appears in the table.  
+7. User jumps to “Containers,” selects a Docker image or template, and launches a container.  
+8. The UI shows real-time status badges (running, stopped) and a running bill estimate.  
 
-Once authenticated, the user is taken to the `/dashboard` route. Here they see a sidebar or header defined by `dashboard/layout.tsx`, and the main panel pulls in static data from `data.json`. They can log out (if that control is present), but otherwise their entire session is managed by server-side cookies or tokens. Returning users go directly to Sign In, submit credentials, and upon success they land back on `/dashboard`. Any unauthorized access to `/dashboard` redirects back to Sign In.
-
----
+**Admin Journey**  
+1. Admin logs in via `/admin/sign-in` using existing credentials.  
+2. Redirected to the Admin Dashboard (`/admin`).  
+3. Sidebar offers links: Servers, Packages, Users, Transactions, Settings.  
+4. Admin clicks “Packages,” creates new billing tiers with hourly and flat-rate pricing.  
+5. Admin navigates to “Users” to view profiles, activate or deactivate accounts.  
+6. Admin checks “Transactions” to see auto-billing logs and manual top-ups.  
+7. System sends toast notifications on job failures or thresholds (via Sonner).  
 
 ## 4. Core Features
 
-- **Sign-Up Page (`/app/sign-up/page.tsx`)**: Form fields for email & password, client-side validation, POST to `/api/auth`.
-- **Sign-In Page (`/app/sign-in/page.tsx`)**: Form fields for email & password, client-side validation, POST to `/api/auth`.
-- **Authentication API (`/app/api/auth/route.ts`)**: Handles both registration and login based on HTTP method, integrates password hashing (bcrypt) and session or JWT logic.
-- **Global Layout (`/app/layout.tsx` + `globals.css`)**: Shared header, footer, and CSS resets across all pages.
-- **Dashboard Layout (`/app/dashboard/layout.tsx` + `dashboard/theme.css`)**: Sidebar or top nav for authenticated flows, section-specific styling.
-- **Dashboard Page (`/app/dashboard/page.tsx`)**: Reads `data.json`, renders it as cards or tables.
-- **Static Data Source (`/app/dashboard/data.json`)**: Example dataset to demo dynamic rendering.
-- **TypeScript Configuration**: `tsconfig.json` with strict mode and path aliases (if any).
-
----
+- **Authentication & RBAC**: Sign-up, sign-in, session handling with Better Auth. Role field in `Users` table (`'admin'` or `'user'`).
+- **Database Schema**: 13 tables (Users, Servers, Containers, Packages, Transactions, Tickets, etc.) defined in Drizzle ORM.
+- **Server Management**: Register/unregister Docker agents. AES-256 encrypt `api_token` at rest.
+- **Container Management**: CRUD operations, start/stop/restart via agent API. Display status badges.
+- **Package & Billing**: Define pricing plans, auto-billing job, manual top-ups, balance tracking.
+- **Agent Service Layer**: Centralized module for HTTP calls to Docker agents with retries/backoff.
+- **Background Jobs**: Bill run, health checks, metrics polling, container suspension.
+- **UI Components**: Tables, forms, dialogs, badges from `shadcn/ui`, styled by Tailwind.
+- **Data Fetching**: React Query or SWR for live updates and polling.
+- **Encryption Utilities**: AES-256 functions for sensitive fields using an `ENCRYPTION_KEY` env var.
+- **API Endpoints**: Namespaced under `/api/admin/*`, `/api/user/*`, `/api/public/*`.
+- **Testing**: Unit tests (Vitest/Jest), integration tests, basic E2E tests (Playwright/Cypress).
 
 ## 5. Tech Stack & Tools
 
-- **Framework**: Next.js (App Router) for file-based routing, SSR/SSG, and API routes.
-- **Language**: TypeScript for type safety.
-- **UI Library**: React 18 for component-based UI.
-- **Styling**: Plain CSS via `globals.css` (global reset) and `theme.css` (sectional styling). Can easily migrate to CSS Modules or Tailwind in the future.
-- **Backend**: Node.js runtime provided by Next.js API routes.
-- **Password Hashing**: bcrypt (npm package).
-- **Session/JWT**: NextAuth.js or custom JWT logic (to be decided in implementation).
-- **IDE & Dev Tools**: VS Code with ESLint, Prettier extensions. Optionally, Cursor.ai for AI-assisted coding.
-
----
+- Frontend:  
+  - Next.js (App Router) with TypeScript  
+  - React 18+  
+  - Tailwind CSS  
+  - shadcn/ui component library  
+  - React Query (or SWR) for client data fetching
+- Backend:  
+  - Next.js API Routes (Node.js 18+)  
+  - Better Auth for authentication  
+  - Drizzle ORM + PostgreSQL  
+  - BullMQ (Redis) or Inngest for job queue  
+- Utilities & DevOps:  
+  - Docker & Docker Compose for local development  
+  - ESLint, Prettier, Husky pre-commit hooks  
+  - Sonner for toast notifications  
+  - Vault or ENV for `ENCRYPTION_KEY` management
+- Testing & QA:  
+  - Vitest or Jest (unit/integration)  
+  - Playwright or Cypress (end-to-end)
+- IDE & Plugins:  
+  - VS Code with Tailwind Intellisense, Drizzle VS Code extension, ESLint, Prettier
 
 ## 6. Non-Functional Requirements
 
-- **Performance**: Initial page load under 200 ms on a standard broadband connection. API responses under 300 ms.
-- **Security**:
-  - HTTPS only in production.
-  - Proper CORS, CSRF protection for API routes.
-  - Secure password storage (bcrypt with salt).
-  - No credentials or secrets checked into version control.
-- **Scalability**: Structure must support adding database integration, caching layers, and advanced auth flows without rewiring core app.
-- **Usability**: Forms should give real-time feedback on invalid input. Layout must be responsive (mobile > 320 px).
-- **Maintainability**: Code must adhere to TypeScript strict mode. Linting & formatting enforced by ESLint/Prettier.
-
----
+- **Performance**:  
+  - Dashboard pages render in under 200 ms on TTFB.  
+  - API endpoints respond under 100 ms for 100 concurrent requests.  
+- **Security**:  
+  - All credentials at rest encrypted with AES-256.  
+  - TLS required for all HTTP traffic.  
+  - OWASP Top 10 defenses (XSS, CSRF, SQL Injection).  
+  - Strict input validation and sanitization on server-side.
+- **Usability**:  
+  - Accessible UI (WCAG 2.1 AA).  
+  - Light/dark theme toggle.  
+  - Clear error messages and toast feedback (Sonner).
+- **Reliability**:  
+  - Background jobs monitored, retry on failure.  
+  - Health check alerts if server unreachable for 5 minutes.
+- **Compliance**:  
+  - GDPR-ready data encryption and data export capabilities.  
+  - Audit logs for admin actions.
 
 ## 7. Constraints & Assumptions
 
-- **No Database**: Dashboard uses only `data.json`; real database integration is deferred.
-- **Node Version**: Requires Node.js >= 14.
-- **Next.js Version**: Built on Next.js 13+ App Router.
-- **Authentication**: Assumes availability of bcrypt or NextAuth.js at implementation time.
-- **Hosting**: Targets serverless or Node.js-capable hosting (e.g., Vercel, Netlify).
-- **Browser Support**: Modern evergreen browsers; no IE11 support required.
-
----
+- Requires Node.js 18+ and Docker for local development.  
+- PostgreSQL and Redis instances must be available in staging/production.  
+- `ENCRYPTION_KEY` environment variable provisioned and rotated via secret management.  
+- Assumes remote Docker agents speak a known REST API protocol.  
+- Users have modern browsers supporting ES modules and CSS variables.
 
 ## 8. Known Issues & Potential Pitfalls
 
-- **Static Data Limitation**: `data.json` is only for demo. A real API or database will be needed to avoid stale data.
-  *Mitigation*: Define a clear interface for data fetching so swapping to a live endpoint is trivial.
-
-- **Global CSS Conflicts**: Using global styles can lead to unintended overrides.
-  *Mitigation*: Plan to migrate to CSS Modules or utility-first CSS in Phase 2.
-
-- **API Route Ambiguity**: Single `/api/auth/route.ts` handling both sign-up and sign-in could get complex.
-  *Mitigation*: Clearly branch on HTTP method (`POST /register` vs. `POST /login`) or split into separate files.
-
-- **Lack of Testing**: No test suite means regressions can slip in.
-  *Mitigation*: Build a minimal Jest + React Testing Library setup in an early iteration.
-
-- **Error Handling Gaps**: Client and server must handle edge cases (network failures, malformed input).
-  *Mitigation*: Define a standard error response schema and show user-friendly messages.
+- **Agent API Rate Limits**: If many containers/servers are polled simultaneously, agent APIs may throttle.  
+  - *Mitigation*: Implement exponential backoff, bulk‐status endpoints, job batching.
+- **Network Flakiness**: Remote agents may be unreachable intermittently.  
+  - *Mitigation*: Circuit breaker pattern, offline status indication, retry queue.
+- **Encryption Key Mismanagement**: Loss or rotation mishaps can lock data.  
+  - *Mitigation*: Use a robust secrets manager and key-versioning strategy.
+- **Data Consistency in Jobs**: Partial failures in billing job may double-charge or miss billing.  
+  - *Mitigation*: Use database transactions, idempotent job design, and compensating actions.
+- **Role Enforcement Gaps**: Missing middleware on new routes can leak admin functionality.  
+  - *Mitigation*: Centralize RBAC logic in a single `middleware.ts` and write tests for protected routes.
 
 ---
 
-This PRD should serve as the single source of truth for the AI model or any developer generating the next set of technical documents: Tech Stack Doc, Frontend Guidelines, Backend Structure, App Flow, File Structure, and IDE Rules. It contains all functional and non-functional requirements with no ambiguity, enabling seamless downstream development.
+This document serves as the definitive guide for AI-driven generation of subsequent technical artifacts (Tech Stack docs, Frontend/Backend specs, file structures, IDE rules, etc.) and ensures no ambiguity remains about features, scope, or implementation details.

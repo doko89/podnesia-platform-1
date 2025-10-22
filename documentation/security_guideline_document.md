@@ -1,116 +1,165 @@
-# Security Guidelines for codeguide-starter
+# Security Guidelines for **Podnesia Platform** (podnesia-platform-1)
 
-This document defines mandatory security principles and implementation best practices tailored to the **codeguide-starter** repository. It aligns with Security-by-Design, Least Privilege, Defense-in-Depth, and other core security tenets. All sections reference specific areas of the codebase (e.g., `/app/api/auth/route.ts`, CSS files, environment configuration) to ensure practical guidance.
-
----
-
-## 1. Security by Design
-
-• Embed security from day one: review threat models whenever adding new features (e.g., new API routes, data fetching).
-• Apply “secure defaults” in Next.js configuration (`next.config.js`), enabling strict mode and disabling debug flags in production builds.
-• Maintain a security checklist in your PR template to confirm that each change has been reviewed against this guideline.
+These guidelines embed security by design into the new Podnesia platform, leveraging the existing `podnesia-platform-1` starter template. They align with industry best practices and the core security principles outlined in the organization’s security policy.
 
 ---
 
-## 2. Authentication & Access Control
+## 1. Introduction
 
-### 2.1 Password Storage
-- Use **bcrypt** (or Argon2) with a per-user salt to hash passwords in `/app/api/auth/route.ts`.
-- Enforce a strong password policy on both client and server: minimum 12 characters, mixed case, numbers, and symbols.
-
-### 2.2 Session Management
-- Issue sessions via Secure, HttpOnly, SameSite=strict cookies. Do **not** expose tokens to JavaScript.
-- Implement absolute and idle timeouts. For example, invalidate sessions after 30 minutes of inactivity.
-- Protect against session fixation by regenerating session IDs after authentication.
-
-### 2.3 Brute-Force & Rate Limiting
-- Apply rate limiting at the API layer (e.g., using `express-rate-limit` or Next.js middleware) on `/api/auth` to throttle repeated login attempts.
-- Introduce exponential backoff or temporary lockout after N failed attempts.
-
-### 2.4 Role-Based Access Control (Future)
-- Define user roles in your database model (e.g., `role = 'user' | 'admin'`).
-- Enforce server-side authorization checks in every protected route (e.g., in `dashboard/layout.tsx` loader functions).
+This document provides actionable security controls and recommendations tailored to the Podnesia codebase. It covers authentication, data protection, API security, and infrastructure hardening, ensuring a defense-in-depth approach from development through deployment.
 
 ---
 
-## 3. Input Handling & Processing
+## 2. Security by Design & Governance
 
-### 3.1 Validate & Sanitize All Inputs
-- On **client** (`sign-up/page.tsx`, `sign-in/page.tsx`): perform basic format checks (email regex, password length).
-- On **server** (`/app/api/auth/route.ts`): re-validate inputs with a schema validator (e.g., `zod`, `Joi`).
-- Reject or sanitize any unexpected fields to prevent injection attacks.
-
-### 3.2 Prevent Injection
-- If you introduce a database later, always use parameterized queries or an ORM (e.g., Prisma) rather than string concatenation.
-- Avoid dynamic `eval()` or template rendering with unsanitized user input.
-
-### 3.3 Safe Redirects
-- When redirecting after login or logout, validate the target against an allow-list to prevent open redirects.
+•  **Threat Modeling**: At each feature sprint (e.g., Servers, Containers, Billing), perform a quick threat modeling exercise (e.g., STRIDE) to identify potential risks.  
+•  **Security Ownership**: Assign a security champion on the dev team to review pull requests for adherence to these guidelines.  
+•  **Secure Development Lifecycle (SDL)**: Integrate static analysis (e.g., ESLint security plugins, TypeScript strict mode) and dynamic scanning into CI.
 
 ---
 
-## 4. Data Protection & Privacy
+## 3. Authentication & Access Control
 
-### 4.1 Encryption & Secrets
-- Enforce HTTPS/TLS 1.2+ for all front-end ↔ back-end communications.
-- Never commit secrets—use environment variables and a secrets manager (e.g., AWS Secrets Manager, Vault).
-
-### 4.2 Sensitive Data Handling
-- Do ​not​ log raw passwords, tokens, or PII in server logs. Mask or redact any user identifiers.
-- If storing PII in `data.json` or a future database, classify it and apply data retention policies.
-
----
-
-## 5. API & Service Security
-
-### 5.1 HTTPS Enforcement
-- In production, redirect all HTTP traffic to HTTPS (e.g., via Vercel’s redirect rules or custom middleware).
-
-### 5.2 CORS
-- Configure `next.config.js` or API middleware to allow **only** your front-end origin (e.g., `https://your-domain.com`).
-
-### 5.3 API Versioning & Minimal Exposure
-- Version your API routes (e.g., `/api/v1/auth`) to handle future changes without breaking clients.
-- Return only necessary fields in JSON responses; avoid leaking internal server paths or stack traces.
+•  **Better Auth Configuration**:  
+   - Enforce **strong password policies** (min. length 12, complexity rules).  
+   - Use **bcrypt** or **Argon2** with unique salts for password hashing.  
+   - Implement **account lockout** after repeated failed logins (e.g., 5 attempts).  
+•  **Session Management**:  
+   - Generate unpredictable session tokens; store in HTTP-only, Secure, SameSite=strict cookies.  
+   - Enforce idle (e.g., 15 min) and absolute (e.g., 8 hr) session timeouts.  
+   - Provide a clear logout endpoint that invalidates sessions server-side.  
+•  **JWT Security** (if used for APIs):  
+   - Sign tokens with a strong HMAC or RSA algorithm (avoid `none`).  
+   - Validate `exp`, `iss`, `aud`, and revoke on password change.  
+•  **Role-Based Access Control (RBAC)**:  
+   - Extend the `Users` Drizzle schema with a `role` enum (`admin`, `user`).  
+   - Implement Next.js `middleware.ts` to guard `/app/admin/*` vs. `/app/dashboard/*`.  
+   - Validate roles on **every** API route under `/api/admin` and `/api/user`.
 
 ---
 
-## 6. Web Application Security Hygiene
+## 4. Input Handling & Processing
 
-### 6.1 CSRF Protection
-- Use anti-CSRF tokens for any state-changing API calls. Integrate Next.js CSRF middleware or implement synchronizer tokens stored in cookies.
-
-### 6.2 Security Headers
-- In `next.config.js` (or a custom server), add these headers:
-  - `Strict-Transport-Security: max-age=63072000; includeSubDomains; preload`
-  - `X-Content-Type-Options: nosniff`
-  - `X-Frame-Options: DENY`
-  - `Referrer-Policy: no-referrer-when-downgrade`
-  - `Content-Security-Policy`: restrict script/style/src to self and trusted CDNs.
-
-### 6.3 Secure Cookies
-- Set `Secure`, `HttpOnly`, `SameSite=Strict` on all cookies. Avoid storing sensitive data in `localStorage`.
-
-### 6.4 Prevent XSS
-- Escape or encode all user-supplied data in React templates. Avoid `dangerouslySetInnerHTML` unless content is sanitized.
+•  **Server-Side Validation**:  
+   - Validate all Next.js API inputs using a schema validation library (e.g., Zod, Joi).  
+   - Reject unexpected fields and enforce strict typing.  
+•  **Prevent Injection**:  
+   - Use Drizzle ORM’s parameterized queries exclusively—never string-interpolate SQL.  
+   - Sanitize user-supplied strings before passing them to any shell or OS command.  
+•  **XSS Mitigation**:  
+   - Encode all dynamic content in React (default).  
+   - For any `dangerouslySetInnerHTML`, sanitize with a library like DOMPurify.  
+   - Configure a strict Content Security Policy (CSP) via `next.config.js` and response headers.  
+•  **Safe Redirects**:  
+   - Maintain an allow-list of internal routes; reject or sanitize any `redirect` query parameter.
 
 ---
 
-## 7. Infrastructure & Configuration Management
+## 5. Data Protection & Privacy
 
-- Harden your hosting environment (e.g., Vercel/Netlify) by disabling unnecessary endpoints (GraphQL/GraphiQL playgrounds in production).
-- Rotate secrets and API keys regularly via your secrets manager.
-- Maintain minimal privileges: e.g., database accounts should only have read/write on required tables.
-- Keep Node.js, Next.js, and all system packages up to date.
+•  **Encryption at Rest**:  
+   - Store `servers.api_token` and `container_variables.value` encrypted with AES-256-GCM.  
+   - Manage encryption keys via environment variables or a secrets manager (e.g., AWS Secrets Manager).  
+•  **TLS Everywhere**:  
+   - Enforce HTTPS for all web traffic via HSTS (`Strict-Transport-Security`).  
+   - Configure Next.js to redirect HTTP to HTTPS in production.  
+•  **Database Security**:  
+   - Use a dedicated PostgreSQL user with minimal privileges (least privilege).  
+   - Enable SSL/TLS connections to the database.  
+   - Regularly rotate database credentials and update `.env` via secure channels.  
+•  **PII Protection**:  
+   - Mask or hash email addresses in logs and non-admin API responses.  
+   - Purge stale user data in compliance with GDPR/CCPA retention policies.
 
 ---
 
-## 8. Dependency Management
+## 6. API & Service Security
 
-- Commit and maintain `package-lock.json` to guarantee reproducible builds.
-- Integrate a vulnerability scanner (e.g., GitHub Dependabot, Snyk) to monitor and alert on CVEs in dependencies.
-- Trim unused packages; each added library increases the attack surface.
+•  **HTTPS & Cipher Suites**:  
+   - Use TLS 1.2+ with strong ciphers only.  
+   - Disable weak protocols (SSLv3, TLS 1.0/1.1).  
+•  **Rate Limiting & Throttling**:  
+   - Integrate a middleware (e.g., `express-rate-limit` or Next.js Edge middleware) to cap requests per IP for login and critical endpoints.  
+•  **CORS**:  
+   - Restrict `origins` to the official Podnesia front-end domains.  
+   - Avoid `Access-Control-Allow-Origin: *`.  
+•  **Versioned APIs**:  
+   - Prefix endpoints with `/api/v1/...`, enabling safe evolution.  
+•  **Minimal Data Exposure**:  
+   - Return only required fields in JSON responses; use serializers to omit sensitive fields (e.g., `api_token`, `password_hash`).
 
 ---
 
-Adherence to these guidelines will ensure that **codeguide-starter** remains secure, maintainable, and resilient as it evolves. Regularly review and update this document to reflect new threats and best practices.
+## 7. Web Application Security Hygiene
+
+•  **Anti-CSRF**:  
+   - Use synchronizer tokens for all state-changing Next.js API routes.  
+   - Set SameSite=strict on cookies.  
+•  **Security Headers**:  
+   - `Content-Security-Policy`: Lock down script sources (`'self'`, vetted CDNs) and styles.  
+   - `X-Content-Type-Options: nosniff`; `X-Frame-Options: DENY`; `Referrer-Policy: no-referrer`.  
+•  **Secure Cookies**:  
+   - Mark cookies `HttpOnly`, `Secure`, `SameSite=Strict`.  
+•  **Subresource Integrity (SRI)**:  
+   - Add integrity hashes for any CDN-hosted scripts or styles.
+
+---
+
+## 8. Infrastructure & Configuration Management
+
+•  **Container Hardening**:  
+   - Build minimal Docker images (e.g., using `node:alpine`).  
+   - Drop unnecessary Linux capabilities (`--cap-drop ALL`).  
+•  **Environment Configuration**:  
+   - Keep secrets out of source; load via `.env` and `.env.production` with restricted ACLs.  
+   - Disable Next.js dev/debug flags in production.  
+•  **Network Security**:  
+   - Expose only ports 80/443 (HTTPS).  
+   - Use VPC or private subnets for internal services (e.g., Redis, database).  
+•  **Patch Management**:  
+   - Automate base image and dependency updates; rebuild Docker images monthly.  
+   - Monitor CVEs in Node.js, Next.js, Drizzle ORM, and other dependencies.
+
+---
+
+## 9. Dependency Management
+
+•  **Approved Libraries**:  
+   - Vet new dependencies for active maintenance and no high-severity CVEs.  
+•  **Lockfiles & SBOM**:  
+   - Commit `package-lock.json` to enforce deterministic installs.  
+   - Generate an SBOM (Software Bill of Materials) and scan with Snyk or OSS-Fuzz.  
+•  **Minimize Attack Surface**:  
+   - Remove unused packages and features (e.g., any example code left in starter).  
+•  **Automated Scanning**:  
+   - Integrate GitHub Dependabot or npm audit into CI.
+
+---
+
+## 10. DevOps & CI/CD Security
+
+•  **Secure Pipelines**:  
+   - Run CI jobs with least-privilege service accounts.  
+   - Store CI secrets in encrypted vaults (e.g., GitHub Actions Secrets).  
+•  **Pre-Commit Hooks**:  
+   - Enforce ESLint, Prettier, and security lint rules (e.g., `eslint-plugin-security`).  
+•  **Deployment Validation**:  
+   - Include automated security and integration tests as a gate before production deploy.  
+•  **Runtime Monitoring**:  
+   - Integrate a WAF, application logs, and alerting for anomalous behavior (failed logins, high error rates).
+
+---
+
+## 11. Conclusion & Continuous Improvement
+
+Security is an ongoing process. Regularly review these guidelines, update dependencies, and adapt controls as the platform evolves. Conduct periodic penetration tests and code audits to ensure that Podnesia remains robust, resilient, and trustworthy by design.
+
+**Next Steps:**
+1. Incorporate this document into the project’s `README.md` or a dedicated `SECURITY.md`.  
+2. Schedule a security kickoff meeting with the team to assign responsibilities.  
+3. Prioritize the implementation of missing controls (e.g., CSRF tokens, RBAC middleware, encryption utilities).  
+4. Automate security checks in the CI/CD pipeline.
+
+---
+
+*End of Security Guidelines*

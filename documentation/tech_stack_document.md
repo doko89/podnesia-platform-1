@@ -1,90 +1,114 @@
-# Tech Stack Document
+# Tech Stack Document for Podnesia Platform
 
-This document explains the key technologies chosen for the **codeguide-starter** project. It’s written in everyday language so anyone—technical or not—can understand why each tool was picked and how it supports the application.
+This document explains the technologies chosen for the Podnesia platform in clear, everyday language. It outlines why each tool or library was selected and how it contributes to a secure, scalable, and user-friendly container orchestration system.
 
 ## 1. Frontend Technologies
-The frontend is everything the user sees and interacts with. For this project, we’ve used:
+
+Our frontend is responsible for everything the user sees and interacts with in their browser. Here’s what we’re using and why:
 
 - **Next.js (App Router)**
-  - A React framework that makes page routing, server-side rendering, and API routes very simple.
-  - Enhances user experience by pre-rendering pages on the server or at build time, leading to faster initial load.
-- **React 18**
-  - The underlying library for building user interfaces with reusable components.
-  - Provides a smooth, interactive experience thanks to its virtual DOM and modern hooks.
-- **TypeScript**
-  - A superset of JavaScript that adds types (labels for data).
-  - Helps catch errors early during development and makes the code easier to maintain.
-- **CSS (globals.css & theme.css)**
-  - **globals.css** applies base styles (fonts, colors, resets) across the entire app.
-  - **dashboard/theme.css** defines the look and feel specific to the dashboard area.
-  - This separation keeps styles organized and avoids accidental style conflicts.
+  - Provides a solid foundation for building pages and API endpoints in one project.
+  - Enables fast page loads, server-side rendering, and smooth client-side transitions.
+- **React & TypeScript**
+  - React lets us build reusable components (buttons, tables, forms) so the interface stays consistent.
+  - TypeScript adds type safety, catching many errors before the code runs—vital for a complex dashboard.
+- **Tailwind CSS**
+  - A utility-first styling tool that speeds up design by using reusable CSS classes.
+  - Ensures a consistent look and feel without writing custom CSS from scratch.
+- **shadcn/ui Component Library**
+  - A set of pre-built UI building blocks (cards, modals, badges) styled with Tailwind.
+  - Helps us quickly assemble complex interfaces like data tables and status indicators.
+- **Theme Management (Light/Dark Mode)**
+  - Gives users the option to switch between light and dark color schemes for better accessibility and comfort.
 
-By combining these tools, we have a clear structure (Next.js folders for pages and layouts), safer code (TypeScript), and flexible styling with vanilla CSS.
+These technologies work together to create a responsive, fast, and visually cohesive user experience for both administrators and regular users.
 
 ## 2. Backend Technologies
-The backend handles data, user accounts, and the logic behind the scenes. Our choices here are:
+
+On the server side, we need to handle data storage, business logic, and communication with remote Docker agents. We chose:
 
 - **Next.js API Routes**
-  - Allows us to write server-side code (`route.ts` files) alongside our frontend in the same project.
-  - Runs on Node.js, so we can handle requests like sign-up, sign-in, and data fetching in one place.
-- **Node.js Runtime**
-  - The JavaScript environment on the server that executes our API routes.
-- **bcrypt** (npm package)
-  - A library for hashing passwords securely before storing them.
-  - Ensures that even if someone got access to our data, raw passwords aren’t visible.
-- **(Optional) NextAuth.js or JWT**
-  - While this starter kit shows a custom authentication flow, it can easily integrate services like NextAuth.js for email-based login or JWT (JSON Web Tokens) for stateless sessions.
+  - A straightforward way to define server-side endpoints alongside your frontend code.
+  - Supports grouping routes by function (e.g., `/api/admin`, `/api/user`).
+- **better-auth**
+  - A flexible authentication library that ties directly into our database.
+  - Out of the box, it handles sign-up, sign-in, session management, and can be extended for Google OAuth.
+- **Drizzle ORM**
+  - A modern, TypeScript-first library for interacting with SQL databases.
+  - Ensures our database queries are type-safe and easy to maintain as our schema grows.
+- **PostgreSQL**
+  - A reliable, open-source relational database that excels at complex queries and transactional workloads.
+  - Stores all platform data: users, roles, servers, containers, packages, billing records, and more.
 
-These components work together to receive user credentials, verify or store them securely, manage sessions or tokens, and deliver protected data back to the frontend.
+Together, these tools form a robust backend that manages user security, persists data safely, and exposes a clear API for the frontend.
 
 ## 3. Infrastructure and Deployment
-Infrastructure covers where and how we host the app, as well as how changes get delivered:
 
+To ensure a smooth development process and reliable production deployments, we use:
+
+- **Docker & Docker Compose**
+  - Encapsulate the app, database, and any auxiliary services in containers to guarantee consistency across machines.
+  - Simplify local setup—developers can spin up the entire stack with a single command.
 - **Git & GitHub**
-  - Version control system (Git) and remote hosting (GitHub) keep track of all code changes and allow team collaboration.
-- **Vercel (or Netlify)**
-  - A popular hosting service optimized for Next.js, with one-click deployments and global content delivery.
-  - Automatically rebuilds and deploys the site whenever code is pushed to the main branch.
-- **GitHub Actions (CI/CD)**
-  - Automates tasks like linting (ESLint), formatting (Prettier), and running any tests you add.
-  - Ensures that only clean, tested code goes live.
+  - Version control system for tracking changes, collaborating on code, and managing pull requests.
+- **CI/CD Pipeline (e.g., GitHub Actions)**
+  - Automatically runs linting, tests, and builds on every commit and pull request.
+  - Prevents breaking changes from reaching production and speeds up feedback loops.
+- **Hosting Platform (Vercel, AWS, or similar)**
+  - Deploys the Next.js application globally, offering built-in CDN, SSL certificates, and automatic scaling.
+  - Environment variables (API keys, database credentials, encryption keys) are securely managed.
 
-Together, these tools provide a reliable, scalable setup where every code change is tested and deployed quickly, with minimal manual work.
+This setup ensures our application is reproducible, easy to maintain, and can grow seamlessly as user demand increases.
 
 ## 4. Third-Party Integrations
-While this starter kit is minimal by design, it already includes or can easily add:
 
-- **bcrypt**
-  - For secure password hashing (included as an npm dependency).
-- **NextAuth.js** (optional)
-  - A full-featured authentication library supporting email/password, OAuth, and more.
-- **Sentry or LogRocket** (optional)
-  - For real-time error tracking and performance monitoring in production.
+We enhance our platform by integrating reliable external services and libraries:
 
-These integrations help extend the app’s capabilities without building every feature from scratch.
+- **better-auth** (Authentication)
+  - Manages user sessions and password hashing.
+  - Can be extended to support social logins like Google OAuth.
+- **Redis & BullMQ (or Inngest)** (Background Jobs)
+  - Queues and processes time-consuming tasks (auto-billing, health checks, stats updates) outside of immediate API calls.
+- **sonner** (Toast Notifications)
+  - Provides non-blocking alerts in the UI for success, warning, or error messages.
+- **React Query or SWR** (Data Fetching)
+  - Simplifies client-side data fetching with built-in caching, polling, and revalidation for up-to-date container stats.
+- **AES-256 Encryption Utility**
+  - Encrypts sensitive data (API tokens, environment variables) before saving to the database, using a secret key from environment variables.
+
+These integrations help us avoid reinventing the wheel and focus on core container orchestration features.
 
 ## 5. Security and Performance Considerations
-We’ve baked in several measures to keep users safe and the app running smoothly:
 
-Security:
-- Passwords are never stored in plain text—bcrypt hashes them with a random salt.
-- API routes can implement CSRF protection and input validation to block malicious requests.
-- Session tokens or cookies are marked secure and HttpOnly to prevent theft via JavaScript.
+Security and speed are crucial for a multi-tenant orchestration platform. Here’s how we handle them:
 
-Performance:
-- Server-side rendering (SSR) and static site generation (SSG) in Next.js deliver pages faster.
-- Code splitting and lazy-loaded components ensure users only download what they need.
-- Global CSS and theme files are small and cached by the browser for quick repeat visits.
+- **Authentication & Authorization**
+  - Secure sessions with `better-auth` and middleware that enforces role-based access control (RBAC).
+  - Admin and user areas are locked down based on roles stored in the database.
+- **Data Protection**
+  - AES-256 encryption for sensitive fields at rest.
+  - HTTPS for all network traffic (managed by hosting provider).
+- **Input Validation & Sanitization**
+  - Server-side checks on all incoming data to prevent SQL injection and XSS attacks.
+- **Performance Optimizations**
+  - Next.js automatically splits code and only loads what’s needed per page.
+  - Tailwind’s JIT compiler generates minimal CSS for faster page loads.
+  - React Query/SWR reduces redundant network requests and keeps UI data fresh.
+  - Database indexes on frequently queried fields (e.g., user ID, container state) speed up lookups.
+- **Monitoring & Error Tracking** (Recommended)
+  - Tools like Sentry can capture exceptions in real time for proactive debugging.
 
-These strategies work together to give users a fast, secure experience every time.
+These measures ensure our platform remains secure, reliable, and responsive as it scales.
 
 ## 6. Conclusion and Overall Tech Stack Summary
-In building **codeguide-starter**, we chose technologies that:
 
-- Align with modern web standards (Next.js, React, TypeScript).
-- Provide a clear, file-based project structure for rapid onboarding.
-- Offer built-in support for server-side rendering, API routes, and static assets.
-- Emphasize security through password hashing, session management, and safe defaults.
-- Enable easy scaling and future enhancements via modular code and optional integrations.
+Our technology choices for Podnesia strike a balance between modern developer experience, robust security, and a smooth user interface. By building on Next.js, React, TypeScript, and Tailwind CSS, we deliver a fast and consistent frontend. The combination of Next.js API routes, better-auth, Drizzle ORM, and PostgreSQL provides a solid, type-safe backend. Docker-based development and a CI/CD pipeline ensure that our deployments are predictable and scalable.
 
-This stack strikes a balance between simplicity for newcomers and flexibility for experienced teams. It accelerates development of a secure authentication flow and a polished dashboard, while leaving room to plug in databases, test suites, and advanced features as the project grows.
+Unique aspects that set Podnesia apart:
+
+- A component-driven UI using **shadcn/ui** for rapid dashboard development.
+- Built-in **role-based access control** with a database-first authentication model.
+- A clear separation of concerns: frontend, API routes, background jobs, and utilities all live alongside each other in a well-organized codebase.
+- Ready-to-extend integrations for background processing, encryption, and third-party logins.
+
+This tech stack positions Podnesia for rapid development, easy maintenance, and future growth as a full-fledged container orchestration platform.
